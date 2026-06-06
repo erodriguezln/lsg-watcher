@@ -4,6 +4,8 @@
 #include <cwctype>
 #include <tlhelp32.h>
 
+static constexpr int WindowTitleBufferSize = 256;
+
 static wchar_t ToLowerW(wchar_t c) {
     return static_cast<wchar_t>(std::towlower(c));
 }
@@ -54,9 +56,9 @@ static bool ContainsSubstringIgnoreCase(
  * @return El título de la ventana, o string vacío si no se pudo obtener.
  */
 static std::wstring GetWindowTitle(HWND hwnd) {
-    wchar_t buffer[256]{};
+    wchar_t buffer[WindowTitleBufferSize]{};
 
-    int length = GetWindowTextW(hwnd, buffer, 256);
+    int length = GetWindowTextW(hwnd, buffer, WindowTitleBufferSize);
     if (length <= 0) {
         return L"";
     }

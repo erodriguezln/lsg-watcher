@@ -8,6 +8,8 @@
 #include <thread>
 #include <vector>
 
+inline constexpr DWORD DefaultWatcherIntervalMs = 1000;
+
 class Watcher : public Napi::ObjectWrap<Watcher> {
 public:
     Watcher(const Napi::CallbackInfo &);
@@ -29,7 +31,7 @@ private:
     );
 
     std::vector<WatchedProcessRule> rules;
-    DWORD intervalMs = 1000;
+    DWORD intervalMs = DefaultWatcherIntervalMs;
     std::atomic_bool running{false};
     std::thread worker;
     Napi::ThreadSafeFunction callback;

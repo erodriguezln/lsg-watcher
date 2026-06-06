@@ -1,11 +1,17 @@
 #include "watcher.h"
 
-#include <cstdio>
 #include <chrono>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 #include <vector>
 
+// Validacion en tiempo de compilacion para asegurar que wchar_t y char16_t son mismo tamano (asi es en windows)
 static_assert(sizeof(wchar_t) == sizeof(char16_t), "Solo compatible con Windows");
+
+static constexpr DWORD MinIntervalMs = 100;
+static constexpr DWORD StopPollChunkMs = 50;
+static constexpr std::size_t HwndStringBufferSize = 32;
 
 // Convierte u16string (formato usado por NAPI internamente) a wstring (UTF-16 en Windows).
 static std::wstring ToWideString(const std::u16string &value) {
@@ -20,7 +26,7 @@ static Napi::String ToJsString(const Napi::Env env, const std::wstring &value) {
 }
 
 static std::string HwndToHexString(HWND hwnd) {
-    char buffer[32];
+    char buffer[HwndStringBufferSize];
     // %p formatea el puntero como hexadecimal, y el resultado incluye el prefijo "0x".
     std::snprintf(buffer, sizeof(buffer), "0x%p", hwnd);
 
@@ -56,21 +62,21 @@ static Napi::Object EventToJsObject(Napi::Env env, const ProcessEvent &event) {
 
 static DWORD ReadIntervalMs(const Napi::Object &options) {
     if (!options.Has("intervalMs")) {
-        return 1000;
+        return DefaultWatcherIntervalMs;
     }
 
     Napi::Value value = options.Get("intervalMs");
     if (!value.IsNumber()) {
         Napi::TypeError::New(options.Env(), "intervalMs must be a number")
                 .ThrowAsJavaScriptException();
-        return 1000;
+        return DefaultWatcherIntervalMs;
     }
 
     double intervalMs = value.As<Napi::Number>().DoubleValue();
-    if (intervalMs < 100) {
+    if (intervalMs < MinIntervalMs) {
         Napi::RangeError::New(options.Env(), "intervalMs must be at least 100")
                 .ThrowAsJavaScriptException();
-        return 1000;
+        return DefaultWatcherIntervalMs;
     }
 
     return static_cast<DWORD>(intervalMs);
@@ -230,7 +236,7 @@ void Watcher::WorkerLoop(
         // Sleep en bloques cortos para que stop() no tenga que esperar el intervalo completo.
         while (running.load() && sleptMs < intervalMs) {
             DWORD remainingMs = intervalMs - sleptMs;
-            DWORD chunkMs = remainingMs < 50 ? remainingMs : 50;
+            DWORD chunkMs = remainingMs < StopPollChunkMs ? remainingMs : StopPollChunkMs;
             std::this_thread::sleep_for(std::chrono::milliseconds(chunkMs));
             sleptMs += chunkMs;
         }
