@@ -55,7 +55,7 @@ static Napi::Object EventToJsObject(Napi::Env env, const ProcessEvent &event) {
     object.Set("type", EventTypeToString(event.type));
     object.Set("pid", Napi::Number::New(env, event.pid));
     object.Set("processName", ToJsString(env, event.processName));
-    object.Set("hwnd", HwndToJsValue(env, event.hwnd));
+    object.Set("hwnd", HwndToJsValue(env, event.targetWindow));
 
     return object;
 }

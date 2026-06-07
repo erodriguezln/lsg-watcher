@@ -25,7 +25,7 @@ static void PrintSnapshotEntry(
     std::wcout << label
                << L": pid=" << pid
                << L" process=" << info.processName
-               << L" hwnd=" << info.hwnd
+               << L" hwnd=" << info.targetWindow
                << L"\n";
 }
 
@@ -33,7 +33,7 @@ static void PrintEvent(const ProcessEvent& event) {
     std::wcout << EventTypeToText(event.type)
                << L": pid=" << event.pid
                << L" process=" << event.processName
-               << L" hwnd=" << event.hwnd
+               << L" hwnd=" << event.targetWindow
                << L"\n";
 }
 

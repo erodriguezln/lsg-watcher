@@ -69,7 +69,7 @@ static std::wstring GetWindowTitle(HWND hwnd) {
 struct WindowSearchContext {
     DWORD targetPid = 0;
     std::wstring windowTitleContains;
-    HWND hwnd = nullptr;
+    HWND targetWindow = nullptr;
 };
 
 static BOOL CALLBACK EnumWindowProc(HWND hwnd, LPARAM lParam) {
@@ -99,7 +99,7 @@ static BOOL CALLBACK EnumWindowProc(HWND hwnd, LPARAM lParam) {
         }
     }
 
-    context->hwnd = hwnd;
+    context->targetWindow = hwnd;
     return FALSE;
 }
 
@@ -120,7 +120,7 @@ static HWND FindProcessWindow(
     // EnumWindows es una API de Windows que enumera todas las ventanas top-level del escritorio y llama a EnumWindowProc por cada una.
     EnumWindows(EnumWindowProc, reinterpret_cast<LPARAM>(&context));
 
-    return context.hwnd;
+    return context.targetWindow;
 }
 
 /**
@@ -142,17 +142,17 @@ static bool TryMatchProcessAgainstRules(
             continue;
         }
 
-        HWND hwnd = FindProcessWindow(
+        HWND targetWindow = FindProcessWindow(
             pid,
             rule.windowTitleContains
         );
 
-        if (!rule.windowTitleContains.empty() && hwnd == nullptr) {
+        if (!rule.windowTitleContains.empty() && targetWindow == nullptr) {
             continue;
         }
 
         outInfo.processName = processName;
-        outInfo.hwnd = hwnd;
+        outInfo.targetWindow = targetWindow;
 
         return true;
     }
@@ -217,7 +217,7 @@ std::vector<ProcessEvent> DiffProcessSnapshots(
                 ProcessEventType::Started,
                 pid,
                 currentInfo.processName,
-                currentInfo.hwnd
+                currentInfo.targetWindow
             });
         }
     }
@@ -228,7 +228,7 @@ std::vector<ProcessEvent> DiffProcessSnapshots(
                 ProcessEventType::Stopped,
                 pid,
                 oldInfo.processName,
-                oldInfo.hwnd
+                oldInfo.targetWindow
             });
         }
     }
