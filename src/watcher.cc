@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Validacion en tiempo de compilacion para asegurar que wchar_t y char16_t son mismo tamano (asi es en windows)
@@ -93,24 +94,21 @@ Watcher::Watcher(const Napi::CallbackInfo &info) : ObjectWrap(info) {
 
     auto options = info[0].As<Napi::Object>();
 
-    if (!options.Has("processName") || !options.Get("processName").IsString()) {
-        Napi::TypeError::New(env, "processName must be a string")
+    // Valida que se haya especificado el array de objetivos (targets) en las opciones.
+    if (!options.Has("targets") || !options.Get("targets").IsArray()) {
+        Napi::TypeError::New(env, "targets must be an array")
                 .ThrowAsJavaScriptException();
         return;
     }
 
-    std::u16string processName = options.Get("processName").As<Napi::String>().Utf16Value();
-    std::u16string title;
+    Napi::Array targets = options.Get("targets").As<Napi::Array>();
+    uint32_t targetCount = targets.Length();
 
-    if (options.Has("title")) {
-        Napi::Value titleValue = options.Get("title");
-        if (!titleValue.IsString()) {
-            Napi::TypeError::New(env, "title must be a string")
-                    .ThrowAsJavaScriptException();
-            return;
-        }
-
-        title = titleValue.As<Napi::String>().Utf16Value();
+    // El array de objetivos debe contener al menos un elemento para poder realizar el monitoreo.
+    if (targetCount == 0) {
+        Napi::RangeError::New(env, "targets must contain at least one item")
+                .ThrowAsJavaScriptException();
+        return;
     }
 
     intervalMs = ReadIntervalMs(options);
@@ -120,10 +118,55 @@ Watcher::Watcher(const Napi::CallbackInfo &info) : ObjectWrap(info) {
         return;
     }
 
-    rules.push_back({
-        ToWideString(processName),
-        ToWideString(title),
-    });
+    // Prepara un vector temporal para almacenar las reglas procesadas, reservando memoria previa.
+    std::vector<WatchedProcessRule> parsedRules;
+    parsedRules.reserve(targetCount);
+
+    // Itera sobre el array de targets para validar y estructurar cada regla de monitoreo.
+    for (uint32_t i = 0; i < targetCount; i++) {
+        Napi::Value targetValue = targets.Get(i);
+        std::string targetName = "targets[" + std::to_string(i) + "]";
+
+        // Cada target individual en el array debe ser un objeto.
+        if (!targetValue.IsObject()) {
+            Napi::TypeError::New(env, targetName + " must be an object")
+                    .ThrowAsJavaScriptException();
+            return;
+        }
+
+        Napi::Object target = targetValue.As<Napi::Object>();
+
+        // processName es obligatorio y debe ser de tipo string.
+        if (!target.Has("processName") || !target.Get("processName").IsString()) {
+            Napi::TypeError::New(env, targetName + ".processName must be a string")
+                    .ThrowAsJavaScriptException();
+            return;
+        }
+
+        std::u16string processName = target.Get("processName").As<Napi::String>().Utf16Value();
+        std::u16string title;
+
+        // title es opcional, pero de estar presente debe ser de tipo string.
+        if (target.Has("title")) {
+            Napi::Value titleValue = target.Get("title");
+            if (!titleValue.IsString()) {
+                Napi::TypeError::New(env, targetName + ".title must be a string")
+                        .ThrowAsJavaScriptException();
+                return;
+            }
+
+            title = titleValue.As<Napi::String>().Utf16Value();
+        }
+
+        // Convierte los strings de UTF-16 (JavaScript) a wchar_t (formato nativo de Windows) y almacena la regla.
+        parsedRules.push_back({
+            ToWideString(processName),
+            ToWideString(title),
+        });
+    }
+
+    // Transfiere la propiedad de las reglas parseadas al miembro de la clase de manera eficiente.
+    rules = std::move(parsedRules);
 }
 
 Watcher::~Watcher() {
