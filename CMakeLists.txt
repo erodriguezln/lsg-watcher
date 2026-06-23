@@ -1,61 +1,121 @@
-﻿cmake_minimum_required(VERSION 4.2)
+﻿cmake_minimum_required(VERSION 3.20)
 project(watcher)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Targets
+
+# Ejecutable CLI autónomo
 add_executable(watcher cli.cpp core/watcher.cpp)
 
-find_program(NODE_EXECUTABLE NAMES node REQUIRED)
+# Soporte de IntelliSense para N-API
+# Solo para soporte de IntelliSense en IDEs (como CLion o VS Code). No afecta el build real.
 
-execute_process(
-    COMMAND ${NODE_EXECUTABLE} -p "process.versions.node"
-    OUTPUT_VARIABLE NODE_VERSION
-    RESULT_VARIABLE NODE_VERSION_RESULT
-    OUTPUT_STRIP_TRAILING_WHITESPACE
+# Buscar el ejecutable de Node.js en el PATH
+find_program(NODE_EXECUTABLE NAMES node nodejs)
+
+if (NODE_EXECUTABLE)
+    # Obtener la versión de Node.js
+    execute_process(
+            COMMAND ${NODE_EXECUTABLE} -p "process.versions.node"
+            OUTPUT_VARIABLE NODE_VER
+            ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    string(REGEX REPLACE "[\r\n\"]" "" NODE_VER "${NODE_VER}")
+
+    # Determinar la ruta de caché de node-gyp según el sistema operativo
+    if (WIN32)
+        file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}" LOCALAPPDATA)
+        set(GYP_CACHE_DIR "${LOCALAPPDATA}/node-gyp/Cache/${NODE_VER}/include/node")
+    else ()
+        file(TO_CMAKE_PATH "$ENV{HOME}" HOME_DIR)
+        set(GYP_CACHE_DIR "${HOME_DIR}/.node-gyp/${NODE_VER}/include/node")
+    endif ()
+
+    file(TO_CMAKE_PATH "$ENV{USERPROFILE}" USERPROFILE)
+    if (NOT USERPROFILE)
+        set(USERPROFILE "$ENV{HOME}")
+    endif ()
+    set(GYP_CACHE_LEGACY "${USERPROFILE}/.node-gyp/${NODE_VER}/include/node")
+
+    # Obtener el directorio del ejecutable de node para buscar carpetas include contiguas
+    get_filename_component(NODE_EXEC_DIR "${NODE_EXECUTABLE}" DIRECTORY)
+
+    set(NODE_HEADER_CANDIDATES
+            "${NODE_EXEC_DIR}/../include/node"
+            "${GYP_CACHE_DIR}"
+            "${GYP_CACHE_LEGACY}"
+    )
+
+    # Buscar los headers de desarrollo de Node.js (node_api.h)
+    find_path(NODE_INCLUDE_DIR
+            NAMES node_api.h
+            PATHS ${NODE_HEADER_CANDIDATES}
+            NO_DEFAULT_PATH
+    )
+
+    # Si no se encuentran los headers, descargarlas automáticamente con node-gyp
+    if (NOT NODE_INCLUDE_DIR)
+        message(STATUS "N-API IntelliSense: Node.js headers not found. Running 'node-gyp install'...")
+        if (WIN32)
+            set(NPX_CMD "npx.cmd")
+        else ()
+            set(NPX_CMD "npx")
+        endif ()
+        execute_process(
+                COMMAND ${NPX_CMD} node-gyp install
+                OUTPUT_QUIET ERROR_QUIET
+        )
+        # Intentar buscar nuevamente después de la instalación
+        unset(NODE_INCLUDE_DIR CACHE)
+        find_path(NODE_INCLUDE_DIR
+                NAMES node_api.h
+                PATHS ${NODE_HEADER_CANDIDATES}
+                NO_DEFAULT_PATH
+        )
+    endif ()
+endif ()
+
+# Buscar los headers de node-addon-api (napi.h)
+find_path(NODE_ADDON_API_DIR
+        NAMES napi.h
+        PATHS "${CMAKE_SOURCE_DIR}/node_modules/node-addon-api"
+        NO_DEFAULT_PATH
 )
 
-execute_process(
-    COMMAND ${NODE_EXECUTABLE} -p "process.versions.napi"
-    OUTPUT_VARIABLE NODE_API_VERSION
-    RESULT_VARIABLE NODE_API_VERSION_RESULT
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
+# Habilitar el target de IntelliSense si se resolvieron todos los headers
+if (NODE_ADDON_API_DIR AND NODE_INCLUDE_DIR)
+    # Obtener la versión de N-API
+    execute_process(
+            COMMAND ${NODE_EXECUTABLE} -p "process.versions.napi"
+            OUTPUT_VARIABLE NAPI_VER
+            ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if (NOT NAPI_VER)
+        set(NAPI_VER "8")
+    endif ()
 
-if(NOT NODE_VERSION_RESULT EQUAL 0 OR NODE_VERSION STREQUAL "")
-    message(FATAL_ERROR "Failed to read Node.js version from ${NODE_EXECUTABLE}")
-endif()
-
-if(NOT NODE_API_VERSION_RESULT EQUAL 0 OR NODE_API_VERSION STREQUAL "")
-    message(FATAL_ERROR "Failed to read Node-API version from ${NODE_EXECUTABLE}")
-endif()
-
-set(NODE_ADDON_API_INCLUDE_DIR
-    ${CMAKE_CURRENT_SOURCE_DIR}/node_modules/node-addon-api
-)
-
-file(TO_CMAKE_PATH
-    "$ENV{LOCALAPPDATA}/node-gyp/Cache/${NODE_VERSION}/include/node"
-    NODE_INCLUDE_DIR
-)
-
-if(NOT EXISTS "${NODE_INCLUDE_DIR}/node_api.h")
-    message(FATAL_ERROR "Node headers not found at ${NODE_INCLUDE_DIR}. Run npm install or node-gyp install.")
-endif()
-
-add_library(watcher_native_intellisense OBJECT
-    src/watcher.h
-    src/watcher.cc
-    core/watcher.cpp
-)
-
-target_include_directories(watcher_native_intellisense PRIVATE
-    ${NODE_ADDON_API_INCLUDE_DIR}
-    ${NODE_INCLUDE_DIR}
-)
-
-target_compile_definitions(watcher_native_intellisense PRIVATE
-    BUILDING_NODE_EXTENSION
-    NAPI_CPP_EXCEPTIONS
-    NAPI_VERSION=${NODE_API_VERSION}
-)
+    add_library(napi_intellisense OBJECT
+            src/watcher.h src/watcher.cc core/watcher.cpp
+    )
+    target_include_directories(napi_intellisense PRIVATE
+            "${NODE_ADDON_API_DIR}"
+            "${NODE_INCLUDE_DIR}"
+    )
+    target_compile_definitions(napi_intellisense PRIVATE
+            BUILDING_NODE_EXTENSION
+            NAPI_CPP_EXCEPTIONS
+            NAPI_VERSION=${NAPI_VER}
+    )
+    message(STATUS "N-API IntelliSense enabled (NAPI_VERSION=${NAPI_VER})")
+    message(STATUS "  node-addon-api : ${NODE_ADDON_API_DIR}")
+    message(STATUS "  Node.js headers: ${NODE_INCLUDE_DIR}")
+else ()
+    if (NOT NODE_ADDON_API_DIR)
+        message(STATUS "N-API IntelliSense: Run 'npm install' to get node-addon-api.")
+    endif ()
+    if (NOT NODE_INCLUDE_DIR)
+        message(STATUS "N-API IntelliSense: Node.js headers not found.")
+    endif ()
+endif ()
