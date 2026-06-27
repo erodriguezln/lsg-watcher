@@ -1,4 +1,27 @@
-﻿.idea
+# IDE
+.idea/
+cmake-build-*/
+.vscode/
+*.swp
+*.swo
 
-/node_modules
-/build
+# Build
+build/
+out/
+*.o
+*.obj
+*.exe
+*.dll
+*.exp
+*.lib
+
+# Node
+/node_modules/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+Makefile
+compile_commands.json
