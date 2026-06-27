@@ -235,13 +235,13 @@ void Watcher::StopWorker() {
 }
 
 void Watcher::WorkerLoop(
-    std::vector<WatchedProcessRule> rules,
-    DWORD intervalMs
+    std::vector<WatchedProcessRule> targetRules,
+    DWORD pollIntervalMs
 ) {
     ProcessSnapshot previousSnapshot;
 
     while (running.load()) {
-        ProcessSnapshot currentSnapshot = GetWatchedProcesses(rules);
+        ProcessSnapshot currentSnapshot = GetWatchedProcesses(targetRules);
         std::vector<ProcessEvent> events = DiffProcessSnapshots(
             previousSnapshot,
             currentSnapshot
@@ -277,8 +277,8 @@ void Watcher::WorkerLoop(
         DWORD sleptMs = 0;
         // TODO: Refactorizar para hacer mas claro y menos propenso a micro stutters
         // Sleep en bloques cortos para que stop() no tenga que esperar el intervalo completo.
-        while (running.load() && sleptMs < intervalMs) {
-            DWORD remainingMs = intervalMs - sleptMs;
+        while (running.load() && sleptMs < pollIntervalMs) {
+            DWORD remainingMs = pollIntervalMs - sleptMs;
             DWORD chunkMs = remainingMs < StopPollChunkMs ? remainingMs : StopPollChunkMs;
             std::this_thread::sleep_for(std::chrono::milliseconds(chunkMs));
             sleptMs += chunkMs;

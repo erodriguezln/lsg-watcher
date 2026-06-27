@@ -26,8 +26,8 @@ private:
     void StopWorker();
 
     void WorkerLoop(
-        std::vector<WatchedProcessRule> rules,
-        DWORD intervalMs
+        std::vector<WatchedProcessRule> targetRules,
+        DWORD pollIntervalMs
     );
 
     std::vector<WatchedProcessRule> rules;
