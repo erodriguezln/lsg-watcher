@@ -4,8 +4,6 @@
 #include <cwctype>
 #include <tlhelp32.h>
 
-static constexpr int WindowTitleBufferSize = 256;
-
 static wchar_t ToLowerW(wchar_t c) {
     return static_cast<wchar_t>(std::towlower(c));
 }
@@ -56,14 +54,24 @@ static bool ContainsSubstringIgnoreCase(
  * @return El título de la ventana, o string vacío si no se pudo obtener.
  */
 static std::wstring GetWindowTitle(HWND hwnd) {
-    wchar_t buffer[WindowTitleBufferSize]{};
-
-    int length = GetWindowTextW(hwnd, buffer, WindowTitleBufferSize);
+    const int length = GetWindowTextLengthW(hwnd);
     if (length <= 0) {
         return L"";
     }
 
-    return std::wstring(buffer, static_cast<size_t>(length));
+    // Crea un buffer de length + 1 caracteres, inicializado con L'\0',
+    // dejando espacio para el carácter nulo final.
+    std::vector<wchar_t> buffer(static_cast<size_t>(length) + 1, L'\0');
+
+    // Copia el título de la ventana al buffer incluyendo caracter nulo
+    // y retorna la cantidad de caracteres copiados (sin incluir el caracter nulo) o 0 si hubo un error.
+    const int copied = GetWindowTextW(hwnd, buffer.data(), length + 1);
+    if (copied <= 0) {
+        return L"";
+    }
+
+
+    return std::wstring(buffer.data(), static_cast<size_t>(copied));
 }
 
 struct WindowSearchContext {
