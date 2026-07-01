@@ -9,11 +9,13 @@
 struct WatchedProcessRule {
     std::wstring processName;
     std::wstring windowTitleContains;
+    int videogameId = 0;
 };
 
 struct WatchedProcessInfo {
     std::wstring processName;
     HWND targetWindow = nullptr;
+    int videogameId = 0;
 };
 
 using ProcessSnapshot = std::unordered_map<DWORD, WatchedProcessInfo>;
@@ -28,6 +30,7 @@ struct ProcessEvent {
     DWORD pid = 0;
     std::wstring processName;
     HWND targetWindow = nullptr;
+    int videogameId = 0;
 };
 
 ProcessSnapshot GetWatchedProcesses(

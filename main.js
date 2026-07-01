@@ -5,10 +5,12 @@ const watcher = new Watcher({
   intervalMs: 1000,
   targets: [
     {
+      videogameId: 1,
       processName: 'StardewModdingAPI.exe',
       title: 'Stardew Valley',
     },
     {
+      videogameId: 2,
       processName: 'dotnet.exe',
       title: 'Terraria',
     },
@@ -18,7 +20,7 @@ const watcher = new Watcher({
 // Inicia el proceso de monitoreo en segundo plano.
 // El callback recibe eventos cuando uno de los procesos objetivo se inicia o detiene.
 watcher.start((event) => {
-  console.log(`[${event.type}] pid=${event.pid} process=${event.processName} hwnd=${event.hwnd}`);
+  console.log(`[${event.type}] videogame=${event.videogameId} pid=${event.pid} process=${event.processName} hwnd=${event.hwnd}`);
 });
 
 console.log('Watching Stardew and Terraria. Press Ctrl+C to stop.');

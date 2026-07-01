@@ -161,6 +161,7 @@ static bool TryMatchProcessAgainstRules(
 
         outInfo.processName = processName;
         outInfo.targetWindow = targetWindow;
+        outInfo.videogameId = rule.videogameId;
 
         return true;
     }
@@ -225,7 +226,8 @@ std::vector<ProcessEvent> DiffProcessSnapshots(
                 ProcessEventType::Started,
                 pid,
                 currentInfo.processName,
-                currentInfo.targetWindow
+                currentInfo.targetWindow,
+                currentInfo.videogameId
             });
         }
     }
@@ -236,7 +238,8 @@ std::vector<ProcessEvent> DiffProcessSnapshots(
                 ProcessEventType::Stopped,
                 pid,
                 oldInfo.processName,
-                oldInfo.targetWindow
+                oldInfo.targetWindow,
+                oldInfo.videogameId
             });
         }
     }

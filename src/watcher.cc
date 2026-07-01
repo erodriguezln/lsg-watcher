@@ -57,6 +57,7 @@ static Napi::Object EventToJsObject(Napi::Env env, const ProcessEvent &event) {
     object.Set("pid", Napi::Number::New(env, event.pid));
     object.Set("processName", ToJsString(env, event.processName));
     object.Set("hwnd", HwndToJsValue(env, event.targetWindow));
+    object.Set("videogameId", event.videogameId);
 
     return object;
 }
@@ -136,6 +137,19 @@ Watcher::Watcher(const Napi::CallbackInfo &info) : ObjectWrap(info) {
 
         Napi::Object target = targetValue.As<Napi::Object>();
 
+        if (!target.Has("videogameId") || !target.Get("videogameId").IsNumber()) {
+            Napi::TypeError::New(env, targetName + ".videogameId must be a number")
+                    .ThrowAsJavaScriptException();
+            return;
+        }
+
+        const int videogameId = target.Get("videogameId").As<Napi::Number>().Int32Value();
+        if (videogameId <= 0) {
+            Napi::RangeError::New(env, targetName + ".videogameId must be positive")
+                    .ThrowAsJavaScriptException();
+            return;
+        }
+
         // processName es obligatorio y debe ser de tipo string.
         if (!target.Has("processName") || !target.Get("processName").IsString()) {
             Napi::TypeError::New(env, targetName + ".processName must be a string")
@@ -162,6 +176,7 @@ Watcher::Watcher(const Napi::CallbackInfo &info) : ObjectWrap(info) {
         parsedRules.push_back({
             ToWideString(processName),
             ToWideString(title),
+            videogameId,
         });
     }
 

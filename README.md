@@ -48,7 +48,7 @@ node main.js
 
 ### Node Addon Example
 
-The addon accepts a target options object specifying the polling interval in milliseconds and a list of target processes to monitor (with their executable name and optional window title).
+The addon accepts a target options object specifying the polling interval in milliseconds and a list of target processes to monitor. Each target includes a positive integer `videogameId`, its executable name, and an optional window title.
 
 ```javascript
 const Watcher = require('./lib/binding');
@@ -58,10 +58,12 @@ const watcher = new Watcher({
   intervalMs: 1000,
   targets: [
     {
+      videogameId: 1,
       processName: 'StardewModdingAPI.exe',
       title: 'Stardew Valley',
     },
     {
+      videogameId: 2,
       processName: 'dotnet.exe',
       title: 'Terraria',
     },
@@ -69,7 +71,7 @@ const watcher = new Watcher({
 });
 
 watcher.start((event) => {
-  console.log(`[${event.type}] pid=${event.pid} process=${event.processName} hwnd=${event.hwnd}`);
+  console.log(`[${event.type}] videogame=${event.videogameId} pid=${event.pid} process=${event.processName} hwnd=${event.hwnd}`);
 });
 
 // On cleanup
